@@ -1,0 +1,50 @@
+{
+  "name": "vetflow-crm",
+  "version": "1.0.0",
+  "description": "VetFlow CRM - Sistema de Gestão Veterinária com IA. O CRM mais poderoso e fácil de usar para clínicas veterinárias.",
+  "author": "VetFlow",
+  "license": "PROPRIETARY",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build": "npm run build:backend && npm run build:frontend",
+    "build:backend": "cd backend && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "prisma:generate": "cd backend && npm run prisma:generate",
+    "prisma:push": "cd backend && npm run prisma:push",
+    "prisma:migrate": "cd backend && npm run prisma:migrate",
+    "seed": "cd backend && npx tsx prisma/seed.ts"
+  },
+  "keywords": [
+    "veterinary",
+    "crm",
+    "clinic-management",
+    "pet-management",
+    "ai",
+    "automation",
+    "n8n",
+    "veterinaria",
+    "gestao",
+    "clinica"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vetflow/vetflow-crm"
+  },
+  "bugs": {
+    "url": "https://github.com/vetflow/vetflow-crm/issues",
+    "email": "suporte@vetflow.com"
+  },
+  "homepage": "https://www.vetflow.com",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
+

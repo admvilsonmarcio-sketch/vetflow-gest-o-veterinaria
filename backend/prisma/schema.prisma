@@ -1,0 +1,506 @@
+// VetFlow CRM - Prisma Schema (Português Brasil)
+// Sistema de Gestão Veterinária Completo
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// AUTENTICAÇÃO E USUÁRIOS
+// ============================================
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  password        String
+  firstName       String    @map("first_name")
+  lastName        String    @map("last_name")
+  phone           String?
+  profilePic      String?   @map("profile_pic")
+  status          UserStatus @default(ATIVO)
+  roleId          String    @map("role_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  lastLogin       DateTime? @map("last_login")
+  
+  // Relações
+  role            Role      @relation(fields: [roleId], references: [id])
+  tutor           Tutor?
+  veterinarian    Veterinarian?
+  attendant       Attendant?
+  logs            Log[]
+  notifications   Notification[]
+  chatMessages    ChatMessage[]
+  
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique // admin, veterinario, tutor, atendente
+  description String?
+  permissions Json     // Permissões específicas do role
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  users       User[]
+  
+  @@map("roles")
+}
+
+// ============================================
+// TUTORES (CLIENTES)
+// ============================================
+
+model Tutor {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  address     String?
+  city        String?
+  state       String?  @map("estado")
+  zipcode     String?  @map("cep")
+  cpf         String?  @unique
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pets        Pet[]
+  appointments Appointment[]
+  invoices    Invoice[]
+  payments    Payment[]
+  
+  @@map("tutors")
+}
+
+// ============================================
+// VETERINÁRIOS
+// ============================================
+
+model Veterinarian {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  crmv        String   @unique // Registro profissional
+  specialty   String?  @map("especialidade")
+  bio         String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+  consultations Consultation[]
+  slots       VeterinarianSlot[]
+  
+  @@map("veterinarians")
+}
+
+// ============================================
+// ATENDENTES
+// ============================================
+
+model Attendant {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  department  String?  @map("departamento")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("attendants")
+}
+
+// ============================================
+// PETS
+// ============================================
+
+model Pet {
+  id          String   @id @default(uuid())
+  tutorId     String   @map("tutor_id")
+  name        String   @map("nome")
+  species     String   @map("especie") // Cão, Gato, etc
+  breed       String?  @map("raca")
+  gender      Gender   @map("sexo")
+  birthDate   DateTime? @map("data_nascimento")
+  weight      Float?   @map("peso")
+  color       String?  @map("cor")
+  microchip   String?  @unique
+  photo       String?  @map("foto")
+  isActive    Boolean  @default(true) @map("is_active")
+  notes       String?  @map("observacoes")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  tutor       Tutor    @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+  consultations Consultation[]
+  vaccines    Vaccine[]
+  boardings   PetBoarding[]
+  
+  @@map("pets")
+}
+
+// ============================================
+// AGENDAMENTOS
+// ============================================
+
+model Appointment {
+  id              String   @id @default(uuid())
+  tutorId         String   @map("tutor_id")
+  petId           String   @map("pet_id")
+  veterinarianId  String   @map("veterinarian_id")
+  slotId          String?  @map("slot_id")
+  appointmentDate DateTime @map("data_agendamento")
+  startTime       String   @map("hora_inicio")
+  endTime         String   @map("hora_fim")
+  type            AppointmentType @map("tipo")
+  status          AppointmentStatus @default(AGENDADO)
+  stage           AppointmentStage @default(PRE_ATENDIMENTO) @map("etapa")
+  reason          String?  @map("motivo")
+  notes           String?  @map("observacoes")
+  reminderSent    Boolean  @default(false) @map("lembrete_enviado")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  tutor           Tutor    @relation(fields: [tutorId], references: [id])
+  pet             Pet      @relation(fields: [petId], references: [id])
+  veterinarian    Veterinarian @relation(fields: [veterinarianId], references: [id])
+  slot            VeterinarianSlot? @relation(fields: [slotId], references: [id])
+  consultation    Consultation?
+  
+  @@map("appointments")
+}
+
+model VeterinarianSlot {
+  id              String   @id @default(uuid())
+  veterinarianId  String   @map("veterinarian_id")
+  dayOfWeek       Int      @map("dia_semana") // 0-6 (Domingo-Sábado)
+  startTime       String   @map("hora_inicio")
+  endTime         String   @map("hora_fim")
+  duration        Int      @map("duracao") // Duração em minutos
+  maxAppointments Int      @map("max_agendamentos")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  veterinarian    Veterinarian @relation(fields: [veterinarianId], references: [id], onDelete: Cascade)
+  appointments    Appointment[]
+  
+  @@map("veterinarian_slots")
+}
+
+// ============================================
+// CONSULTAS E HISTÓRICO MÉDICO
+// ============================================
+
+model Consultation {
+  id              String   @id @default(uuid())
+  appointmentId   String   @unique @map("appointment_id")
+  petId           String   @map("pet_id")
+  veterinarianId  String   @map("veterinarian_id")
+  consultationDate DateTime @map("data_consulta")
+  chiefComplaint  String   @map("queixa_principal")
+  symptoms        Json     @map("sintomas") // Array de sintomas
+  diagnosis       String?  @map("diagnostico")
+  treatment       String?  @map("tratamento")
+  prescriptions   Json?    @map("prescricoes")
+  exams           Json?    @map("exames")
+  notes           String?  @map("observacoes")
+  followUpDate    DateTime? @map("data_retorno")
+  status          ConsultationStatus @default(EM_ANDAMENTO)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  appointment     Appointment @relation(fields: [appointmentId], references: [id])
+  pet             Pet      @relation(fields: [petId], references: [id])
+  veterinarian    Veterinarian @relation(fields: [veterinarianId], references: [id])
+  
+  @@map("consultations")
+}
+
+// ============================================
+// VACINAS
+// ============================================
+
+model Vaccine {
+  id              String   @id @default(uuid())
+  petId           String   @map("pet_id")
+  name            String   @map("nome")
+  manufacturer    String?  @map("fabricante")
+  batchNumber     String?  @map("lote")
+  applicationDate DateTime @map("data_aplicacao")
+  nextDueDate     DateTime? @map("proxima_dose")
+  veterinarian    String?  @map("veterinario")
+  location        String?  @map("local_aplicacao")
+  notes           String?  @map("observacoes")
+  reminderSent    Boolean  @default(false) @map("lembrete_enviado")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  pet             Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  
+  @@map("vaccines")
+}
+
+// ============================================
+// FATURAMENTO E PAGAMENTOS
+// ============================================
+
+model Invoice {
+  id          String   @id @default(uuid())
+  tutorId     String   @map("tutor_id")
+  invoiceNumber String @unique @map("numero_fatura")
+  issueDate   DateTime @map("data_emissao")
+  dueDate     DateTime @map("data_vencimento")
+  items       Json     @map("itens")
+  subtotal    Float
+  discount    Float    @default(0) @map("desconto")
+  tax         Float    @default(0) @map("imposto")
+  total       Float
+  status      InvoiceStatus @default(PENDENTE)
+  notes       String?  @map("observacoes")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  tutor       Tutor    @relation(fields: [tutorId], references: [id])
+  payments    Payment[]
+  
+  @@map("invoices")
+}
+
+model Payment {
+  id              String   @id @default(uuid())
+  invoiceId       String   @map("invoice_id")
+  tutorId         String   @map("tutor_id")
+  amount          Float    @map("valor")
+  paymentMethod   PaymentMethod @map("forma_pagamento")
+  paymentDate     DateTime @map("data_pagamento")
+  transactionId   String?  @map("id_transacao")
+  status          PaymentStatus @default(PENDENTE)
+  notes           String?  @map("observacoes")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id])
+  tutor           Tutor    @relation(fields: [tutorId], references: [id])
+  
+  @@map("payments")
+}
+
+// ============================================
+// SERVIÇOS E PRODUTOS
+// ============================================
+
+model Service {
+  id          String   @id @default(uuid())
+  name        String   @map("nome")
+  description String?  @map("descricao")
+  category    String?  @map("categoria")
+  price       Float    @map("preco")
+  duration    Int?     @map("duracao") // Duração em minutos
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  @@map("services")
+}
+
+model Medication {
+  id          String   @id @default(uuid())
+  name        String   @map("nome")
+  description String?  @map("descricao")
+  manufacturer String? @map("fabricante")
+  category    String?  @map("categoria")
+  price       Float    @map("preco")
+  stock       Int      @default(0) @map("estoque")
+  minStock    Int      @default(10) @map("estoque_minimo")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  @@map("medications")
+}
+
+// ============================================
+// HOSPEDAGEM DE PETS
+// ============================================
+
+model PetBoarding {
+  id          String   @id @default(uuid())
+  petId       String   @map("pet_id")
+  checkIn     DateTime @map("entrada")
+  checkOut    DateTime? @map("saida")
+  reason      String   @map("motivo")
+  dailyRate   Float    @map("diaria")
+  status      BoardingStatus @default(ATIVO)
+  notes       String?  @map("observacoes")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relações
+  pet         Pet      @relation(fields: [petId], references: [id])
+  
+  @@map("pet_boardings")
+}
+
+// ============================================
+// NOTIFICAÇÕES
+// ============================================
+
+model Notification {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  type        NotificationType @map("tipo")
+  title       String   @map("titulo")
+  message     String   @map("mensagem")
+  isRead      Boolean  @default(false) @map("lida")
+  data        Json?    @map("dados")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  // Relações
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("notifications")
+}
+
+// ============================================
+// CHAT E MENSAGENS
+// ============================================
+
+model ChatMessage {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  message     String   @map("mensagem")
+  isFromAI    Boolean  @default(false) @map("is_from_ai")
+  metadata    Json?    @map("metadados")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  // Relações
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("chat_messages")
+}
+
+// ============================================
+// LOGS E AUDITORIA
+// ============================================
+
+model Log {
+  id          String   @id @default(uuid())
+  userId      String?  @map("user_id")
+  action      String   @map("acao")
+  entity      String   @map("entidade")
+  entityId    String?  @map("entity_id")
+  changes     Json?    @map("mudancas")
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  // Relações
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  @@map("logs")
+}
+
+// ============================================
+// ENUMS (Português Brasil)
+// ============================================
+
+enum UserStatus {
+  ATIVO
+  INATIVO
+  SUSPENSO
+}
+
+enum Gender {
+  MACHO
+  FEMEA
+  NAO_INFORMADO
+}
+
+enum AppointmentType {
+  CONSULTA
+  CIRURGIA
+  VACINACAO
+  EXAME
+  BANHO_TOSA
+  CHECKUP
+  EMERGENCIA
+  RETORNO
+}
+
+enum AppointmentStatus {
+  AGENDADO
+  CONFIRMADO
+  EM_ATENDIMENTO
+  CONCLUIDO
+  CANCELADO
+  FALTOU
+}
+
+enum AppointmentStage {
+  PRE_ATENDIMENTO
+  EM_CONSULTA
+  POS_CONSULTA
+  RETORNO
+}
+
+enum ConsultationStatus {
+  EM_ANDAMENTO
+  CONCLUIDA
+  CANCELADA
+}
+
+enum InvoiceStatus {
+  PENDENTE
+  PAGO
+  VENCIDO
+  CANCELADO
+}
+
+enum PaymentStatus {
+  PENDENTE
+  CONCLUIDO
+  FALHOU
+  REEMBOLSADO
+}
+
+enum PaymentMethod {
+  DINHEIRO
+  CARTAO_CREDITO
+  CARTAO_DEBITO
+  PIX
+  TRANSFERENCIA
+  CONVENIO
+}
+
+enum BoardingStatus {
+  ATIVO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum NotificationType {
+  LEMBRETE_CONSULTA
+  VACINA_PROXIMA
+  PAGAMENTO_VENCENDO
+  CONSULTA_CONCLUIDA
+  GERAL
+}
+
